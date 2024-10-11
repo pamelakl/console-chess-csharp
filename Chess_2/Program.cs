@@ -333,7 +333,7 @@
                 }
             }
 
-            bool valid = from.checkValidMove(fromX, fromY, toX, toY, this);
+            bool valid = from.checkValidMove(fromX, fromY, toX, toY, this);    //PROBLEM
             if (!valid)
             {
                 return false;
