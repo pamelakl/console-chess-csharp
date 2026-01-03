@@ -1,51 +1,78 @@
-﻿namespace Chess_2
+﻿using System.Collections.Generic;
+using System.ComponentModel;
+using System.Net.NetworkInformation;
+
+namespace Chess_2
 {
     internal class Program
     {
         static void Main(string[] args)
         {
-            string input;
-            Input ipn = new Input();
-            Board board = new Board();
-            Board duplicate = new Board(board);
-            BoardNode first = new BoardNode(duplicate);
+            ChessGame game = new ChessGame();
+            game.play();
+        }
+    }
+    class ChessGame
+    {
+        ChessPiece[][] board;
+        int counter;
+        int turn;
+        BoardNode first;
+        Input inp;
+
+        public ChessGame()
+        {
+            board = new ChessPiece[8][];
+            for (int i = 0; i < 8; i++)
+            {
+                board[i] = new ChessPiece[8];
+            }
+            board[0][0] = new Rook(true);
+            board[0][1] = new Knight(true);
+            board[0][2] = new Bishop(true);
+            board[0][3] = new Queen(true);
+            board[0][4] = new King(true);
+            board[0][5] = new Bishop(true);
+            board[0][6] = new Knight(true);
+            board[0][7] = new Rook(true);
+            for (int i = 0; i < 8; i++)
+            {
+                board[1][i] = new Pawn(true);
+            }
+            board[7][0] = new Rook(false);
+            board[7][1] = new Knight(false);
+            board[7][2] = new Bishop(false);
+            board[7][3] = new Queen(false);
+            board[7][4] = new King(false);
+            board[7][5] = new Bishop(false);
+            board[7][6] = new Knight(false);
+            board[7][7] = new Rook(false);
+            for (int i = 0; i < 8; i++)
+            {
+                board[6][i] = new Pawn(false);
+            }
+            this.counter = 0;
+            this.turn = 1; //1 is white, 2 is black
+            ChessPiece[][] duplicate = duplicateBoard();
+            this.first = new BoardNode(duplicate);
+            inp = new Input();
+        }
+        public void play()
+        {   
+            ChessPiece[][] duplicate = duplicateBoard();
             BoardNode last = first;
-            int turn = 1; //1 is white, 2 is black
             bool end = false;
-            bool moved;
             while (!end)
             {
-                board.print();
-                duplicate = new Board(board);
-                if (duplicate.kingInDanger(turn == 1 ? 'W' : 'B'))
+                print();
+                duplicate = duplicateBoard();
+                if (kingInDanger(duplicate, turn == 1 ? true : false))
                 {
                     Console.WriteLine("Check");
-                    duplicate = new Board(board);
-                    if (duplicate.canMoveToUnthreatendPosition(turn == 1 ? 'W' : 'B') | duplicate.canBlockThreat(turn == 1 ? 'W' : 'B'))
+                    duplicate = duplicateBoard();
+                    if (canMoveToUnthreatendPosition(duplicate, turn == 1 ? true : false) | canBlockThreat(duplicate, turn == 1 ? true : false))
                     {
-                        input = getInput(ipn);
-                        duplicate = new Board(board);
-                        while (duplicate.kingInDanger(turn == 1 ? 'W' : 'B'))
-                        {
-                            duplicate = new Board(board);
-                            duplicate.movePiece(input, turn == 1 ? 'W' : 'B', true);
-                            if (duplicate.kingInDanger(turn == 1 ? 'W' : 'B'))
-                            {
-                                Console.WriteLine("Invalid move");
-                                Console.WriteLine("Enter your move");
-                                input = Console.ReadLine();
-                                input = input.Trim();
-                                while (!checkValidInput(input))
-                                {
-                                    Console.WriteLine("Invalid move");
-                                    Console.WriteLine("Enter your move");
-                                    input = Console.ReadLine();
-                                    input = input.Trim();
-                                }
-                                duplicate = new Board(board);
-                            }
-                        }
-                        board.movePiece(input, turn == 1 ? 'W' : 'B', false);
+                        check();
                     }
                     else
                     {
@@ -56,61 +83,65 @@
                 }
                 else
                 {
-                    Board duplicate2 = new Board(board);
-                    //check for tie
-                    if ((!duplicate2.isThereValidMove(turn == 1 ? 'W' : 'B') && !duplicate2.kingInDanger(turn == 1 ? 'W' : 'B')) | duplicate2.notEnoughtInBoard() |
-                        duplicate2.getCounter() >= 50 | isBoardRepeated3Times(first, duplicate2))
+                    if (checkForTie())
                     {
-                        //    board.print();
                         end = true;
                         Console.WriteLine("A tie!");
-
                     }
                     else
                     {
-                        input = getInput(ipn);
-                        duplicate = new Board(board);
-                        moved = duplicate.movePiece(input, turn == 1 ? 'W' : 'B', true);
-                        while (!moved || duplicate.kingInDanger(turn == 1 ? 'W' : 'B'))
-                        {
-                            duplicate = new Board(board);
-                            moved = duplicate.movePiece(input, turn == 1 ? 'W' : 'B', true);
-                            if (!moved || duplicate.kingInDanger(turn == 1 ? 'W' : 'B'))
-                            {
-                                Console.WriteLine("Invalid move");
-                                Console.WriteLine("Enter your move");
-                                input = Console.ReadLine();
-                                input = input.Trim();
-                                while (!checkValidInput(input))
-                                {
-                                    Console.WriteLine("Invalid move");
-                                    Console.WriteLine("Enter your move");
-                                    input = Console.ReadLine();
-                                    input = input.Trim();
-                                }
-                                duplicate = new Board(board);
-                                moved = false;
-                            }
-                        }
-                        board.movePiece(input, turn == 1 ? 'W' : 'B', false);
+                        searchFoNextMove();
                     }
                 }
-
                 turn = (turn == 1) ? 2 : 1;
-
-                duplicate = new Board(board);
+                duplicate = duplicateBoard();
                 last.setNext(duplicate);
                 last = last.getNext();
             }
         }
-        public static string getInput(Input ipn)
+        public void searchFoNextMove()
+        {
+            string input = getInput(inp);
+            ChessPiece[][] duplicate = duplicateBoard();
+            bool moved = movePiece(duplicate, input, turn == 1 ? true : false, true);
+            while (!moved || kingInDanger(duplicate, turn == 1 ? true : false))
+            {
+                duplicate = duplicateBoard();
+                moved = movePiece(duplicate, input, turn == 1 ? true : false, true);
+                if (!moved || kingInDanger(duplicate, turn == 1 ? true : false))
+                {
+                    input = invalidMoveCheck();
+                    duplicate = duplicateBoard();
+                    moved = false;
+                }
+            }
+            movePiece(board, input, turn == 1 ? true : false, false);
+        }
+        public void check()
+        {
+            string input = getInput(inp);
+            ChessPiece[][] duplicate = duplicateBoard();
+            while (kingInDanger(duplicate, turn == 1 ? true : false))
+            {
+                duplicate = duplicateBoard();
+                movePiece(duplicate, input, turn == 1 ? true : false, true);
+                if (kingInDanger(duplicate, turn == 1 ? true : false))
+                {
+                    input = invalidMoveCheck();
+                    duplicate = duplicateBoard();
+                }
+            }
+            movePiece(board, input, turn == 1 ? true : false, false);
+            
+        }
+        public string getInput(Input inp)
         {
 
             Console.WriteLine("Enter your move");
             string input = Console.ReadLine();
             //Thread.Sleep(200);
-            //Console.WriteLine(ipn.input[ipn.counter]);
-            //string input = ipn.getInput();
+            //Console.WriteLine(inp.input[inp.counter]);
+            //string input = inp.getInput();
 
             input = input.Trim();
             while (!checkValidInput(input))
@@ -122,7 +153,33 @@
             }
             return input;
         }
-        public static bool checkValidInput(string input)
+        public string invalidMoveCheck()
+        {
+            string input;
+            Console.WriteLine("Invalid move");
+            Console.WriteLine("Enter your move");
+            input = Console.ReadLine();
+            input = input.Trim();
+            while (!checkValidInput(input))
+            {
+                Console.WriteLine("Invalid move");
+                Console.WriteLine("Enter your move");
+                input = Console.ReadLine();
+                input = input.Trim();
+            }
+            return input;
+        }
+        public bool checkForTie()
+        {
+            ChessPiece[][] duplicate = duplicateBoard();
+            if ((!isThereValidMove(duplicate, turn == 1 ? true : false) && !kingInDanger(duplicate, turn == 1 ? true : false)) | notEnoughtInBoard(duplicate) |
+                getCounter() >= 50 | isBoardRepeated3Times(first, duplicate))
+            {
+                return true;
+            }
+            return false;
+        }
+        public bool checkValidInput(string input)
         {
             if (input.Length != 4) { return false; }
             if (!(('A' <= input[0] & input[0] <= 'H') | ('a' <= input[0] & input[0] <= 'h'))) { return false; }
@@ -132,13 +189,12 @@
             if (input[0] == input[2] & input[1] == input[3]) { return false; }
             return true;
         }
-
-        public static bool isBoardRepeated3Times(BoardNode curr, Board board)
+        public bool isBoardRepeated3Times(BoardNode curr, ChessPiece[][] board)
         {
             int counter = 0;
             while (curr != null)
             {
-                if (curr.getBoard().Equals(board))
+                if (Equals(board, curr.getBoard()))
                     counter++;
                 if (counter == 3)
                     return true;
@@ -146,73 +202,34 @@
             }
             return false;
         }
-
-    }
-    class Board
-    {
-        ChessPiece[][] board;
-        int counter;
-        public Board()
+        public ChessPiece[][] duplicateBoard()
         {
-            board = new ChessPiece[8][];
+            ChessPiece[][] newBoard = new ChessPiece[8][];
             for (int i = 0; i < 8; i++)
             {
-                board[i] = new ChessPiece[8];
-            }
-            board[0][0] = new Rook('W');
-            board[0][1] = new Knight('W');
-            board[0][2] = new Bishop('W');
-            board[0][3] = new Queen('W');
-            board[0][4] = new King('W');
-            board[0][5] = new Bishop('W');
-            board[0][6] = new Knight('W');
-            board[0][7] = new Rook('W');
-            for (int i = 0; i < 8; i++)
-            {
-                board[1][i] = new Pawn('W');
-            }
-            board[7][0] = new Rook('B');
-            board[7][1] = new Knight('B');
-            board[7][2] = new Bishop('B');
-            board[7][3] = new Queen('B');
-            board[7][4] = new King('B');
-            board[7][5] = new Bishop('B');
-            board[7][6] = new Knight('B');
-            board[7][7] = new Rook('B');
-            for (int i = 0; i < 8; i++)
-            {
-                board[6][i] = new Pawn('B');
-            }
-            counter = 0;
-        }
-        public Board(Board another)
-        {
-            board = new ChessPiece[8][];
-            for (int i = 0; i < 8; i++)
-            {
-                board[i] = new ChessPiece[8];
+                newBoard[i] = new ChessPiece[8];
             }
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (another.GetPiece(i, j) == null)
-                        board[i][j] = null;
-                    if (another.GetPiece(i, j) is King)
-                        board[i][j] = new King((King)(another.GetPiece(i, j)));
-                    if (another.GetPiece(i, j) is Queen)
-                        board[i][j] = new Queen((Queen)(another.GetPiece(i, j)));
-                    if (another.GetPiece(i, j) is Knight)
-                        board[i][j] = new Knight((Knight)(another.GetPiece(i, j)));
-                    if (another.GetPiece(i, j) is Bishop)
-                        board[i][j] = new Bishop((Bishop)(another.GetPiece(i, j)));
-                    if (another.GetPiece(i, j) is Rook)
-                        board[i][j] = new Rook((Rook)(another.GetPiece(i, j)));
-                    if (another.GetPiece(i, j) is Pawn)
-                        board[i][j] = new Pawn((Pawn)(another.GetPiece(i, j)));
+                    if (board[i][j] == null)
+                        newBoard[i][j] = null;
+                    if (board[i][j] is King)
+                        newBoard[i][j] = new King((King)(board[i][j]));
+                    if (board[i][j] is Queen)
+                        newBoard[i][j] = new Queen((Queen)(board[i][j]));
+                    if (board[i][j] is Knight)
+                        newBoard[i][j] = new Knight((Knight)(board[i][j]));
+                    if (board[i][j] is Bishop)
+                        newBoard[i][j] = new Bishop((Bishop)(board[i][j]));
+                    if (board[i][j] is Rook)
+                        newBoard[i][j] = new Rook((Rook)(board[i][j]));
+                    if (board[i][j] is Pawn)
+                        newBoard[i][j] = new Pawn((Pawn)(board[i][j]));
                 }
             }
-            counter = another.counter;
+            return newBoard;
         }
         public void print()
         {
@@ -229,7 +246,7 @@
                     }
                     else
                     {
-                        Console.Write(board[i][j].getColor());
+                        Console.Write(board[i][j].getIsWhite() == true ? 'W' : 'B');
                         Console.Write(board[i][j].getSign());
                         Console.Write(" ");
                     }
@@ -247,171 +264,196 @@
         {
             return counter;
         }
+        public void resetCounter()
+        {
+            this.counter = 0;
+        }
         public void increaseCounter()
         {
             this.counter++;
         }
-        public void reserCounter()
+        public bool movePiece(ChessPiece[][] currBoard, string input, bool isWhite, bool dup)
         {
-            this.counter = 0;
-        }
-
-        public void SetChessPiece(ChessPiece piece, int i, int j)
-        {
-            if (i >= 0 & j >= 0 & i <= 7 & j <= 7)
-                board[i][j] = piece;
-        }
-
-        public bool movePiece(string input, char color, bool dup)
-        {
-            ChessPiece from;
-            ChessPiece to;
-            int fromX, fromY, toX, toY;
+            Location fromLocation;
+            Location toLocation;
             if ('A' <= input[0] & input[0] <= 'H')   //Parse from
-                fromY = input[0] - 65;
+                fromLocation = new Location(input[1] - 48 - 1, input[0] - 65);
             else
-                fromY = input[0] - 97;
-            fromX = input[1] - 48 - 1;
-
+                fromLocation = new Location(input[1] - 48 - 1, input[0] - 97);
             if ('A' <= input[2] & input[2] <= 'H')  //Parse to
-                toY = input[2] - 65;
+                toLocation = new Location(input[3] - 48 - 1, input[2] - 65);
             else
-                toY = input[2] - 97;
-            toX = input[3] - 48 - 1;
+                toLocation = new Location(input[3] - 48 - 1, input[2] - 97);
 
-            from = GetPiece(fromX, fromY);
-            to = GetPiece(toX, toY);
+            ChessPiece from = currBoard[fromLocation.row][fromLocation.column];
+            ChessPiece to = currBoard[toLocation.row][toLocation.column];
 
 
-            if (from == null || (from.getColor() != color) | (to != null && to.getColor() == color) | (fromX == toX & fromY == toY))  //valid request
+            if (from == null || (from.getIsWhite() != isWhite) | (to != null && to.getIsWhite() == isWhite) | 
+                (fromLocation.row == toLocation.row & fromLocation.column == toLocation.column))  //valid request
             {
                 return false;
             }
 
 
-            if (from is King & !from.getHasMoved() && (toY == fromY + 2 & toX == fromX & (board[toX][toY + 1] != null && board[toX][toY + 1] is Rook & !board[toX][toY + 1].getHasMoved())))   //הצרחה קטנה
-            {
-                if (board[fromX][fromY + 1] == null & board[fromX][fromY + 2] == null)
-                {
-                    Board duplicate = new Board(this);
-                    if (duplicate.kingInDanger(color))       //is king threatend
-                        return false;
-                    duplicate = new Board(this);
-                    duplicate.SetChessPiece(duplicate.GetPiece(fromX, fromY), fromX, fromY + 1);
-                    duplicate.SetChessPiece(null, fromX, fromY);
-                    if (duplicate.kingInDanger(color))    //is the near square threatend
-                        return false;
-                    board[fromX][fromY + 1] = board[fromX][toY + 1];
-                    board[toX][toY] = board[fromX][fromY];
-                    board[fromX][fromY] = null;
-                    board[fromX][fromY + 3] = null;
-                    board[fromX][fromY + 1].setHasMoved();
-                    board[toX][toY].setHasMoved();
-                    return true;
-                }
-            }
-            if (from is King & !from.getHasMoved() && (toY == fromY - 2 & toX == fromX & (board[toX][toY - 2] != null && board[toX][toY - 2] is Rook & !board[toX][toY - 2].getHasMoved())))   //הצרחה גדולה
-            {
-                if (board[fromX][fromY - 1] == null & board[fromX][fromY - 2] == null && board[fromX][fromY - 3] == null)
-                {
-                    Board duplicate = new Board(this);
-                    if (duplicate.kingInDanger(color))
-                        return false;
-                    duplicate = new Board(this);
-                    duplicate.SetChessPiece(duplicate.GetPiece(fromX, fromY), fromX, fromY - 1);
-                    duplicate.SetChessPiece(null, fromX, fromY);
-                    if (duplicate.kingInDanger(color))
-                        return false;
-                    board[toX][toY] = board[fromX][fromY];
-                    board[fromX][toY + 1] = board[fromX][fromY - 4];
-                    board[fromX][fromY] = null;
-                    board[fromX][fromY - 4] = null;
-                    board[toX][toY].setHasMoved();
-                    board[fromX][toY + 1].setHasMoved();
-                    return true;
+            if (from is King && (toLocation.column == fromLocation.column + 2 & toLocation.row == fromLocation.row))   //הצרחה קטנה
+                return kingsideCastling(from, currBoard, toLocation, fromLocation, isWhite);
 
-                }
+            if (from is King  && (toLocation.column == fromLocation.column - 2 & toLocation.row == fromLocation.row))   //הצרחה גדולה
+            {
+                return queensideCastling(from, currBoard, toLocation, fromLocation, isWhite);
             }
 
-            bool valid = from.checkValidMove(fromX, fromY, toX, toY, this);    //PROBLEMmm
+            bool valid = from.isValidMove(fromLocation, toLocation, currBoard);
             if (!valid)
             {
                 return false;
             }
-
-
-            if (board[toX][toY] == null | !(board[fromX][fromY] is Pawn))
-                this.counter++;
-            else
-                this.counter = 0;
-
-            if (!dup & from is Pawn & ((from.getColor() == 'W' & toX == 7) | (from.getColor() == 'B' & toX == 0)))
+            if (currBoard[fromLocation.row][fromLocation.column] is Pawn & (Math.Abs(toLocation.row - fromLocation.row) == 1 
+                & Math.Abs(toLocation.column - fromLocation.column) == 1) & (currBoard[toLocation.row][toLocation.column] == null 
+                & currBoard[fromLocation.row][toLocation.column] != null))  //en passant
             {
-                Console.WriteLine("Which piece would you like to switch to? choose a number");
-                Console.WriteLine("1. Queen");
-                Console.WriteLine("2. Rook");
-                Console.WriteLine("3. Bishop");
-                Console.WriteLine("4. Knight");
-                string getInput = Console.ReadLine();
-                while (getInput.Length != 1 || (!(getInput[0] >= '1' & getInput[0] <= '4')))
-                {
+                currBoard[fromLocation.row][toLocation.column] = null;
+                resetCounter();
+            }
 
-                    Console.WriteLine("invalid choice - choose again");
-                    getInput = Console.ReadLine();
-                }
-                int choice = int.Parse(getInput);
-                if (choice == 1)
-                    board[toX][toY] = new Queen(from.getColor());
-                if (choice == 2)
-                    board[toX][toY] = new Rook(from.getColor());
-                if (choice == 3)
-                    board[toX][toY] = new Bishop(from.getColor());
-                if (choice == 4)
-                    board[toX][toY] = new Knight(from.getColor());
+
+            if (currBoard[toLocation.row][toLocation.column] == null | !(currBoard[fromLocation.row][fromLocation.column] is Pawn))
+                increaseCounter();
+            else
+                resetCounter();
+
+            if (!dup & from is Pawn & ((from.getIsWhite() == true & toLocation.row == 7) | (from.getIsWhite() == false & toLocation.row == 0)))  //promotion
+            {
+                promotion(currBoard, fromLocation, toLocation, from);
             }
             else
-                board[toX][toY] = board[fromX][fromY];
-            board[fromX][fromY] = null;
-            board[toX][toY].setHasMoved();
-            turnOffAllPawnsMovedTwo(toX, toY);
+                currBoard[toLocation.row][toLocation.column] = currBoard[fromLocation.row][fromLocation.column];
+            currBoard[fromLocation.row][fromLocation.column] = null;
+            currBoard[toLocation.row][toLocation.column].setHasMoved();
+            turnOffAllPawnsMovedTwo(currBoard, toLocation.row, toLocation.column);
             return true;
 
         }
-        public void turnOffAllPawnsMovedTwo(int toX, int toY)
+        public bool kingsideCastling(ChessPiece from, ChessPiece[][] currBoard, Location toLocation, Location fromLocation, bool isWhite)
+        {
+            if ((currBoard[toLocation.row][toLocation.column + 1] != null && currBoard[toLocation.row][toLocation.column + 1] is Rook &
+                !currBoard[toLocation.row][toLocation.column + 1].getHasMoved()) & !from.getHasMoved() & currBoard[fromLocation.row][fromLocation.column + 1] == null 
+                & currBoard[fromLocation.row][fromLocation.column + 2] == null)
+            {
+                ChessPiece[][] duplicate = duplicateBoard();
+                if (kingInDanger(duplicate, isWhite))       //is king threatend
+                    return false;
+                duplicate = duplicateBoard();
+                duplicate[fromLocation.row][fromLocation.column + 1] = duplicate[fromLocation.row][fromLocation.column];
+                duplicate[fromLocation.row][fromLocation.column] = null;
+                if (kingInDanger(duplicate, isWhite))    //is the near square threatend
+                    return false;
+                currBoard[fromLocation.row][fromLocation.column + 1] = currBoard[fromLocation.row][toLocation.column + 1];
+                currBoard[toLocation.row][toLocation.column] = currBoard[fromLocation.row][fromLocation.column];
+                currBoard[fromLocation.row][fromLocation.column] = null;
+                currBoard[fromLocation.row][fromLocation.column + 3] = null;
+                currBoard[fromLocation.row][fromLocation.column + 1].setHasMoved();
+                currBoard[toLocation.row][toLocation.column].setHasMoved();
+                return true;
+                
+            }
+            return false;
+        }
+        public bool queensideCastling(ChessPiece from, ChessPiece[][] currBoard, Location toLocation, Location fromLocation, bool isWhite)
+        {
+            if (!from.getHasMoved() && (currBoard[fromLocation.row][fromLocation.column - 1] == null & currBoard[fromLocation.row][fromLocation.column - 2] == null
+                && currBoard[fromLocation.row][fromLocation.column - 3] == null & (currBoard[toLocation.row][toLocation.column - 2] != null && 
+                currBoard[toLocation.row][toLocation.column - 2] is Rook & !currBoard[toLocation.row][toLocation.column - 2].getHasMoved())))
+            {
+                ChessPiece[][] duplicate = duplicateBoard();
+                if (kingInDanger(duplicate, isWhite))
+                    return false;
+                duplicate = duplicateBoard();
+                duplicate[fromLocation.row][fromLocation.column - 1] = duplicate[fromLocation.row][fromLocation.column];
+                duplicate[fromLocation.row][fromLocation.column] = null;
+                if (kingInDanger(duplicate, isWhite))
+                    return false;
+                currBoard[toLocation.row][toLocation.column] = currBoard[fromLocation.row][fromLocation.column];
+                currBoard[fromLocation.row][toLocation.column + 1] = currBoard[fromLocation.row][fromLocation.column - 4];
+                currBoard[fromLocation.row][fromLocation.column] = null;
+                currBoard[fromLocation.row][fromLocation.column - 4] = null;
+                currBoard[toLocation.row][toLocation.column].setHasMoved();
+                currBoard[fromLocation.row][toLocation.column + 1].setHasMoved();
+                return true;
+            }
+            return false;
+        }
+
+        public void promotion(ChessPiece[][] currBoard, Location fromLocation, Location toLocation, ChessPiece from)
+        {
+            Console.WriteLine("Which piece would you like to switch to? choose a number");
+            Console.WriteLine("1. Queen");
+            Console.WriteLine("2. Rook");
+            Console.WriteLine("3. Bishop");
+            Console.WriteLine("4. Knight");
+            string getInput = Console.ReadLine();
+            while (getInput.Length != 1 || (!(getInput[0] >= '1' & getInput[0] <= '4')))
+            {
+
+                Console.WriteLine("invalid choice - choose again");
+                getInput = Console.ReadLine();
+            }
+            int choice = int.Parse(getInput);
+            if (choice == 1)
+                currBoard[toLocation.row][toLocation.column] = new Queen(from.getIsWhite());
+            if (choice == 2)
+                currBoard[toLocation.row][toLocation.column] = new Rook(from.getIsWhite());
+            if (choice == 3)
+                currBoard[toLocation.row][toLocation.column] = new Bishop(from.getIsWhite());
+            if (choice == 4)
+                currBoard[toLocation.row][toLocation.column] = new Knight(from.getIsWhite());
+        }
+        public void turnOffAllPawnsMovedTwo(ChessPiece[][] currBoard, int toRow, int toColumn)
         {
             for (int i = 0; i <= 7; i++)
             {
                 for (int j = 0; j <= 7; j++)
                 {
-                    if ((!(i == toX & j == toY)) & board[i][j] != null && board[i][j] is Pawn)
-                        ((Pawn)board[i][j]).setJustMovedTwo(false);
+                    if ((!(i == toRow & j == toColumn)) & currBoard[i][j] != null && currBoard[i][j] is Pawn)
+                        ((Pawn)currBoard[i][j]).setJustMovedTwo(false);
 
                 }
             }
         }
 
-        public bool kingInDanger(char color)
+        public Location findKing(ChessPiece[][] currBoard, bool isWhite)
         {
             int row = 0, column = 0;
+            Location king = null;
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] != null && (board[i][j] is King & board[i][j].getColor() == color))
+                    if (currBoard[i][j] != null && (currBoard[i][j] is King & currBoard[i][j].getIsWhite() == isWhite))
                     {
-                        row = i;
-                        column = j;
+                        king = new Location(i, j);
+                      //  row = i;
+                     //   column = j;
                         break;
                     }
                 }
             }
+            return king;
+        }
+
+        public bool kingInDanger(ChessPiece[][] currBoard, bool isWhite)
+        {
+            Location king = findKing(currBoard, isWhite);
+            
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] != null && board[i][j].getColor() != color)
+                    if (currBoard[i][j] != null && currBoard[i][j].getIsWhite() != isWhite)
                     {
-                        if (board[i][j].checkValidMove(i, j, row, column, this))
+                        Location currLocation = new Location(i, j);
+                        if (currBoard[i][j].isValidMove(currLocation, king, currBoard))     //currBoard[i][j].isValidMove(currLocation, king, currBoard) -- signature: isValidMove(currLoc, toLoc, board)
                         {
                             return true;
                         }
@@ -421,36 +463,25 @@
             return false;
         }
 
-        public bool canMoveToUnthreatendPosition(char color)
+        public bool canMoveToUnthreatendPosition(ChessPiece[][] currBoard, bool isWhite)
         {
-            int row = 0, column = 0;       //found king
-            for (int i = 0; i < 8; i++)
-            {
-                for (int j = 0; j < 8; j++)
-                {
-                    if (board[i][j] != null && (board[i][j] is King & board[i][j].getColor() == color))
-                    {
-                        row = i;
-                        column = j;
-                        break;
-                    }
-                }
-            }
+            Location king = findKing(currBoard, isWhite);
+
             for (int a = -1; a <= 1; a++)
             {
                 for (int b = -1; b <= 1; b++)
                 {
-                    if ((row + a >= 0 & row + a <= 7) & (column + b >= 0 & column + b <= 7) & !(a == 0 & b == 0))
+                    if ((king.row + a >= 0 & king.row + a <= 7) & (king.column + b >= 0 & king.column + b <= 7) & !(a == 0 & b == 0))
                     {
-                        Board duplicate = new Board(this);
-                        ChessPiece cp = duplicate.GetPiece(row, column);
-                        ChessPiece cp2 = duplicate.GetPiece(row + a, column + b);
-                        if ((cp2 == null || cp2.getColor() != color) && cp.checkValidMove(row, column, row + a, column + b, duplicate))
+                        ChessPiece[][] duplicate = duplicateBoard();
+                        ChessPiece cp = duplicate[king.row][king.column];
+                        ChessPiece cp2 = duplicate[king.row + a][king.column + b];
+                        Location locToCheck = new Location(king.row + a, king.column + b);
+                        if ((cp2 == null || cp2.getIsWhite() != isWhite) && cp.isValidMove(king, locToCheck , duplicate))
                         {
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + a, column + b);
-                            duplicate.SetChessPiece(null, row, column);
-                            // board[row][column] = null;
-                            if (!duplicate.kingInDanger(color))
+                            duplicate[king.row + a][king.column+b]=duplicate[king.row][king.column];
+                            duplicate[king.row][king.column] = null;
+                            if (!kingInDanger(duplicate, isWhite))
                             {
                                 //SetChessPiece(duplicate.GetPiece(row, column), row + a, column + b);
                                 //SetChessPiece(null, row, column);
@@ -466,16 +497,17 @@
 
             return false;
         }
-        public bool canBlockThreat(char color)
+        public bool canBlockThreat(ChessPiece[][] currBoard, bool isWhite)
         {
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] != null && board[i][j].getColor() == color)
+                    if (currBoard[i][j] != null && currBoard[i][j].getIsWhite() == isWhite)
                     {
                         //check if moving the piece in board[i][j] will block a move
-                        if (isMovingPieceWillBlock(i, j, color)) //not correct
+                        Location locToCheck = new Location(i, j);
+                        if (isMovingPieceWillBlock(locToCheck, isWhite)) //not correct
                         {
                             return true;
                         }
@@ -484,21 +516,22 @@
             }
             return false;
         }
-        public bool isMovingPieceWillBlock(int fromX, int fromY, char color)
+        public bool isMovingPieceWillBlock(Location location, bool isWhite)
         {
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    Board duplicate = new Board(this);   //need to add check of color
-                    ChessPiece cp = duplicate.GetPiece(fromX, fromY);
-                    ChessPiece cp2 = duplicate.GetPiece(i, j);
-                    if ((cp2 == null || cp2.getColor() != color) && cp.checkValidMove(fromX, fromY, i, j, duplicate))
+                    ChessPiece[][] duplicate = duplicateBoard();   //need to add check of isWhite
+                    ChessPiece cp = duplicate[location.row][location.column];
+                    ChessPiece cp2 = duplicate[i][j];
+                    Location locToCheck = new Location(i, j);
+                    if ((cp2 == null || cp2.getIsWhite() != isWhite) && cp.isValidMove(location,locToCheck, duplicate))
                     {
-                        duplicate.SetChessPiece(duplicate.GetPiece(fromX, fromY), i, j);
-                        duplicate.SetChessPiece(null, fromX, fromY);
+                        duplicate[i][j] = duplicate[location.row][location.column];
+                        duplicate[location.row][location.column] = null;
 
-                        if (!duplicate.kingInDanger(color))
+                        if (!kingInDanger(duplicate, isWhite))
                         {
                             return true;
                         }
@@ -509,30 +542,30 @@
             return false;
         }
 
-        public bool Equals(Board b)
+        public bool Equals(ChessPiece[][] firstB, ChessPiece[][] secondB)
         {
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] == null & b.GetPiece(i, j) != null)
+                    if (firstB[i][j] == null & secondB[i][j] != null)
                         return false;
-                    if (board[i][j] != null & b.GetPiece(i, j) == null)
+                    if (firstB[i][j] != null & secondB[i][j] == null)
                         return false;
-                    if ((board[i][j] != null & b.GetPiece(i, j) != null) && !board[i][j].Equals(b.GetPiece(i, j)))
+                    if ((firstB[i][j] != null & secondB[i][j] != null) && !firstB[i][j].Equals(secondB[i][j]))
                         return false;
                 }
             }
             return true;
         }
 
-        public bool isThereValidMove(char color)
+        public bool isThereValidMove(ChessPiece[][] currBoard, bool isWhite)
         {
             for (int i = 0; i < 8; i++)
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] != null && (board[i][j].getColor() == color & board[i][j].areThereValidMoves(i, j, this)))
+                    if (currBoard[i][j] != null && (currBoard[i][j].getIsWhite() == isWhite & currBoard[i][j].areThereValidMoves(i, j, board)))
                     {
                         return true;
                     }
@@ -540,7 +573,7 @@
             }
             return false;
         }
-        public bool notEnoughtInBoard()
+        public bool notEnoughtInBoard(ChessPiece[][] currBoard)
         {
             bool whiteBishopOrKnight = false;
             bool blackBishopOrKnight = false;
@@ -548,11 +581,11 @@
             {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (board[i][j] != null)
+                    if (currBoard[i][j] != null)
                     {
-                        if (board[i][j] is Bishop | board[i][j] is Knight)
+                        if (currBoard[i][j] is Bishop | currBoard[i][j] is Knight)
                         {
-                            if (board[i][j].getColor() == 'W')
+                            if (currBoard[i][j].getIsWhite() == true)
                             {
                                 if (!whiteBishopOrKnight)
                                     whiteBishopOrKnight = true;
@@ -567,11 +600,9 @@
                                     return false;
                             }
                         }
-                        //else if (!(board[i][j] is Pawn | board[i][j] is King))
-                        //    return false;
-                        else if (board[i][j] is Pawn && board[i][j].areThereValidMoves(i, j, this))
+                        else if (currBoard[i][j] is Pawn && currBoard[i][j].areThereValidMoves(i, j, currBoard))
                             return false;
-                        else if (!(board[i][j] is Pawn | board[i][j] is King))
+                        else if (!(currBoard[i][j] is Pawn | currBoard[i][j] is King))
                             return false;
 
                     }
@@ -580,19 +611,19 @@
             return true;
 
         }
-
     }
+
     class BoardNode
     {
-        Board curr;
+        ChessPiece[][] curr;
         BoardNode next;
 
-        public BoardNode(Board board)
+        public BoardNode(ChessPiece[][] board)
         {
             this.curr = board;
             this.next = null;
         }
-        public void setNext(Board board)
+        public void setNext(ChessPiece[][] board)
         {
             this.next = new BoardNode(board);
         }
@@ -600,31 +631,31 @@
         {
             return this.next;
         }
-        public Board getBoard()
+        public ChessPiece[][] getBoard()
         {
             return this.curr;
         }
     }
     class ChessPiece
     {
-        char color;
+        bool isWhite;
         char sign;
         bool hasMoved;
-        public ChessPiece(char color, char sign)
+        public ChessPiece(bool isWhite, char sign)
         {
-            this.color = color;
+            this.isWhite = isWhite;
             this.sign = sign;
             this.hasMoved = false;
         }
         public ChessPiece(ChessPiece another)
         {
-            this.color = another.getColor();
+            this.isWhite = another.getIsWhite();
             this.sign = another.getSign();
             this.hasMoved = another.getHasMoved();
         }
-        public char getColor()
+        public bool getIsWhite()
         {
-            return this.color;
+            return this.isWhite;
         }
         public char getSign()
         {
@@ -638,13 +669,17 @@
         {
             this.hasMoved = true;
         }
-        public virtual bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public string toString()
+        {
+            return (isWhite ? "W" : "B") + sign;
+        }
+        public virtual bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
             return false;
         }
         public bool Equals(ChessPiece cp)
         {
-            if (this.color == cp.getColor() & this.sign == cp.getSign())
+            if (this.isWhite == cp.getIsWhite() & this.sign == cp.getSign())
             {
                 if ((this is King & cp is King & this.hasMoved == cp.getHasMoved()) | (this is Queen & cp is Queen) | (this is Rook & cp is Rook & this.hasMoved == cp.getHasMoved()) |
                     (this is Bishop & cp is Bishop) | (this is Knight & cp is Knight) | ((this is Pawn & cp is Pawn & this.hasMoved == cp.getHasMoved()) && ((Pawn)this).getJustMovedTwo() == ((Pawn)cp).getJustMovedTwo()))
@@ -652,31 +687,97 @@
             }
             return false;
         }
-        public virtual bool areThereValidMoves(int i, int j, Board board)
+        public virtual bool areThereValidMoves(int i, int j, ChessPiece[][] board)
         {
+            return false;
+        }
+        public ChessPiece[][] duplicateBoard(ChessPiece[][] board)
+        {
+            ChessPiece[][] newBoard = new ChessPiece[8][];
+            for (int i = 0; i < 8; i++)
+            {
+                newBoard[i] = new ChessPiece[8];
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                for (int j = 0; j < 8; j++)
+                {
+                    if (board[i][j] == null)
+                        newBoard[i][j] = null;
+                    if (board[i][j] is King)
+                        newBoard[i][j] = new King((King)(board[i][j]));
+                    if (board[i][j] is Queen)
+                        newBoard[i][j] = new Queen((Queen)(board[i][j]));
+                    if (board[i][j] is Knight)
+                        newBoard[i][j] = new Knight((Knight)(board[i][j]));
+                    if (board[i][j] is Bishop)
+                        newBoard[i][j] = new Bishop((Bishop)(board[i][j]));
+                    if (board[i][j] is Rook)
+                        newBoard[i][j] = new Rook((Rook)(board[i][j]));
+                    if (board[i][j] is Pawn)
+                        newBoard[i][j] = new Pawn((Pawn)(board[i][j]));
+                }
+            }
+            return newBoard;
+        }
+        public Location findKing(ChessPiece[][] currBoard, bool isWhite)
+        {
+            int row = 0, column = 0;
+            Location king = null;
+            for (int i = 0; i < 8; i++)
+            {
+                for (int j = 0; j < 8; j++)
+                {
+                    if (currBoard[i][j] != null && (currBoard[i][j] is King & currBoard[i][j].getIsWhite() == isWhite))
+                    {
+                        king = new Location(i, j);
+                        break;
+                    }
+                }
+            }
+            return king;
+        }
+        public bool kingInDanger(ChessPiece[][] currBoard, bool isWhite)
+        {
+            Location king = findKing(currBoard, isWhite);
+
+            for (int i = 0; i < 8; i++)
+            {
+                for (int j = 0; j < 8; j++)
+                {
+                    if (currBoard[i][j] != null && currBoard[i][j].getIsWhite() != isWhite)
+                    {
+                        Location currLocation = new Location(i, j);
+                        if (currBoard[i][j].isValidMove(currLocation, king, currBoard))     //currBoard[i][j].isValidMove(currLocation, king, currBoard) -- signature: isValidMove(currLoc, toLoc, board)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
             return false;
         }
     }
     class King : ChessPiece
     {
         int row, column;
-        public King(char color) : base(color, 'K')
+        public King(bool isWhite) : base(isWhite, 'K')
         {
-            this.row = color == 'W' ? 0 : 7;
+            this.row = isWhite == true ? 0 : 7;
             this.column = 4;
         }
         public King(King another) : base(another) { }
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            int xDistance = Math.Abs(toX - fromX);
-            int yDistance = Math.Abs(toY - fromY);
+            int xDistance = Math.Abs(to.row - from.row);
+            int yDistance = Math.Abs(to.column - from.column);
             if (Math.Max(xDistance, yDistance) > 1)
             {
                 return false;
             }
             return true;
         }
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
         {
             for (int i = -1; i <= 1; i++)
             {
@@ -684,12 +785,12 @@
                 {
                     if (i != 0 & j != 0 & row + i >= 0 & row + i <= 7 & column + j >= 0 & column + j <= 7)
                     {
-                        if ((board.GetPiece(row + i, column + j) == null) || (board.GetPiece(row + i, column + j).getColor() != getColor()))
+                        if ((board[row + i][column + j] == null) || (board[row + i][column + j].getIsWhite() != getIsWhite()))
                         {
-                            Board duplicate = new Board(board);
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + i, column + j);
-                            duplicate.SetChessPiece(null, row, column);
-                            if (!duplicate.kingInDanger(this.getColor()))
+                            ChessPiece[][] duplicate = duplicateBoard(board);
+                            duplicate[row + i][column + j] = duplicate[row][column];
+                            duplicate[row][column] = null; 
+                            if (!kingInDanger(duplicate, this.getIsWhite()))
                                 return true;
                         }
                     }
@@ -702,88 +803,48 @@
     }
     class Queen : ChessPiece
     {
-        public Queen(char color) : base(color, 'Q') { }
-        public Queen(Queen another) : base(another) { }
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
-        {
-            if (fromX == toX)
-            {
-                for (int i = Math.Min(fromY, toY) + 1; i < Math.Max(fromY, toY); i++)
-                {
-                    ChessPiece cp = board.GetPiece(fromX, i);
-                    if (cp != null)
-                        return false;
-                }
-                return true;
-            }
-            if (fromY == toY)
-            {
-                for (int i = Math.Min(fromX, toX) + 1; i < Math.Max(fromX, toX); i++)
-                {
-                    ChessPiece cp = board.GetPiece(i, fromY);
-                    if (cp != null)
-                        return false;
-                }
-                return true;
-            }
-            if (Math.Abs(toX - fromX) == Math.Abs(toY - fromY))
-            {
-
-                for (int i = 1; i < Math.Abs(toX - fromX); i++)
-                {
-                    ChessPiece cp = board.GetPiece(toX > fromX ? fromX + i : fromX - i, toY > fromY ? fromY + i : fromY - i);
-                    if (cp != null)
-                        return false;
-                }
-                return true;
-            }
-            return false;
-
+        public Bishop queenAsBishop;
+        public Rook queenAsRook;
+        public Queen(bool isWhite) : base(isWhite, 'Q') {
+            this.queenAsBishop = new Bishop(isWhite);
+            this.queenAsRook = new Rook(isWhite);
         }
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public Queen(Queen another) : base(another) {
+            this.queenAsBishop = new Bishop(another.queenAsBishop);
+            this.queenAsRook = new Rook(another.queenAsRook);
+        }
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            for (int i = 0; i <= 7; i++)
-            {
-                for (int j = 0; j <= 7; j++)
-                {
-                    if (!(i == row & j == column))
-                        if (((board.GetPiece(i, j) == null) || (board.GetPiece(i, j).getColor() != getColor())) && checkValidMove(row, column, i, j, board))
-                        {
-                            Board duplicate = new Board(board);
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + i, column + j);
-                            duplicate.SetChessPiece(null, row, column);
-                            if (!duplicate.kingInDanger(this.getColor()))
-                                return true;
-                        }
-
-                }
-            }
-            return false;
+            return queenAsBishop.isValidMove(from, to, board) | queenAsRook.isValidMove(from, to, board);
+        }
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
+        {
+            return queenAsBishop.areThereValidMoves(row, column, board) | queenAsRook.areThereValidMoves(row, column, board);
         }
     }
     class Rook : ChessPiece    //צריח
     {
-        public Rook(char color) : base(color, 'R') { }
+        public Rook(bool isWhite) : base(isWhite, 'R') { }
         public Rook(Rook another) : base(another) { }
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            if (board.GetPiece(toX, toY) != null && (board.GetPiece(toX, toY)).getColor() == (board.GetPiece(fromX, fromY)).getColor())
+            if (board[to.row][to.column] != null && (board[to.row][to.column]).getIsWhite() == (board[from.row][from.column]).getIsWhite())
                 return false;
-            if (fromX == toX)
+            if (from.row == to.row)
             {
-                for (int i = Math.Min(fromY, toY) + 1; i < Math.Max(fromY, toY); i++)
+                for (int i = Math.Min(from.column, to.column) + 1; i < Math.Max(from.column, to.column); i++)
                 {
-                    ChessPiece cp = board.GetPiece(fromX, i);
+                    ChessPiece cp = board[from.row][i];
                     if (cp != null)
                         return false;
                 }
                 return true;
             }
-            if (fromY == toY)
+            if (from.column == to.column)
             {
-                for (int i = Math.Min(fromX, toX) + 1; i < Math.Max(fromX, toX); i++)
+                for (int i = Math.Min(from.row, to.row) + 1; i < Math.Max(from.row, to.row); i++)
                 {
-                    ChessPiece cp = board.GetPiece(i, fromY);
+                    ChessPiece cp = board[i][from.column];
                     if (cp != null)
                         return false;
                 }
@@ -792,27 +853,30 @@
             return false;
         }
 
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
         {
+            Location from = new Location(row, column);
             for (int i = 0; i < 8 & i != row; i++)
             {
-                if (checkValidMove(row, column, i, column, board))
+                Location locToCheck = new Location(i, column);
+                if (isValidMove(from, locToCheck, board))
                 {
-                    Board duplicate = new Board(board);
-                    duplicate.SetChessPiece(duplicate.GetPiece(row, column), i, column);
-                    duplicate.SetChessPiece(null, row, column);
-                    if (!duplicate.kingInDanger(this.getColor()))
+                    ChessPiece[][] duplicate = duplicateBoard(board);
+                    duplicate[i][column] = duplicate[row][column];
+                    duplicate[row][column] = null;        
+                    if (!kingInDanger(duplicate, this.getIsWhite()))
                         return true;
                 }
             }
             for (int i = 0; i < 8 & i != column; i++)
             {
-                if (checkValidMove(row, column, row, i, board))
+                Location locToCheck = new Location(row, i);
+                if (isValidMove(from, locToCheck, board))
                 {
-                    Board duplicate = new Board(board);
-                    duplicate.SetChessPiece(duplicate.GetPiece(row, column), row, i);
-                    duplicate.SetChessPiece(null, row, column);
-                    if (!duplicate.kingInDanger(this.getColor()))
+                    ChessPiece[][] duplicate = duplicateBoard(board);
+                    duplicate[row][i] = duplicate[row][column];                 
+                    duplicate[row][column] = null;
+                    if (!kingInDanger(duplicate, this.getIsWhite()))
                         return true;
                 }
             }
@@ -822,17 +886,17 @@
     }
     class Bishop : ChessPiece    //רץ
     {
-        public Bishop(char color) : base(color, 'B') { }
+        public Bishop(bool isWhite) : base(isWhite, 'B') { }
         public Bishop(Bishop another) : base(another) { }
 
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            if (Math.Abs(toX - fromX) == Math.Abs(toY - fromY))
+            if (Math.Abs(to.row - from.row) == Math.Abs(to.column - from.column))
             {
 
-                for (int i = 1; i < Math.Abs(toX - fromX); i++)
+                for (int i = 1; i < Math.Abs(to.row - from.row); i++)
                 {
-                    ChessPiece cp = board.GetPiece(toX > fromX ? fromX + i : fromX - i, toY > fromY ? fromY + i : fromY - i);
+                    ChessPiece cp = board[to.row > from.row ? from.row + i : from.row - i][to.column > from.column ? from.column + i : from.column - i];
                     if (cp != null)
                         return false;
                 }
@@ -840,22 +904,25 @@
             }
             return false;
         }
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
         {
+            Location from = new Location(row, column);
             for (int i = 0; i <= 7; i++)
             {
                 for (int j = 0; j <= 7; j++)
                 {
                     if (!(i == row & j == column))
-                        if (((board.GetPiece(i, j) == null) || (board.GetPiece(i, j).getColor() != getColor())) && checkValidMove(row, column, i, j, board))
+                    {
+                        Location locToCheck = new Location(i, j);
+                        if (((board[i][j] == null) || (board[i][j].getIsWhite() != getIsWhite())) && isValidMove(from, locToCheck, board))
                         {
-                            Board duplicate = new Board(board);
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + i, column + j);
-                            duplicate.SetChessPiece(null, row, column);
-                            if (!duplicate.kingInDanger(this.getColor()))
+                            ChessPiece[][] duplicate = duplicateBoard(board);
+                            duplicate[i][j] = duplicate[row][column];                
+                            duplicate[row][column] = null;
+                            if (!kingInDanger(duplicate, this.getIsWhite()))
                                 return true;
                         }
-
+                    }
                 }
             }
             return false;
@@ -864,34 +931,40 @@
     }
     class Knight : ChessPiece     //פרש
     {
-        public Knight(char color) : base(color, 'N') { }
+        public Knight(bool isWhite) : base(isWhite, 'N') { }
         public Knight(Knight another) : base(another) { }
 
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            if ((Math.Abs(toX - fromX) == 2 & Math.Abs(toY - fromY) == 1) | (Math.Abs(toX - fromX) == 1 & Math.Abs(toY - fromY) == 2))
+            if ((Math.Abs(to.row - from.row) == 2 & Math.Abs(to.column - from.column) == 1) | (Math.Abs(to.row - from.row) == 1 & Math.Abs(to.column - from.column) == 2))
                 return true;
             return false;
         }
 
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
         {
-            for (int i = 0; i <= 7; i++)
-            {
-                for (int j = 0; j <= 7; j++)
-                {
-                    if (!(i == row & j == column))
-                        if (((board.GetPiece(i, j) == null) || (board.GetPiece(i, j).getColor() != getColor())) && checkValidMove(row, column, i, j, board))
-                        {
-                            Board duplicate = new Board(board);
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + i, column + j);
-                            duplicate.SetChessPiece(null, row, column);
-                            if (!duplicate.kingInDanger(this.getColor()))
-                                return true;
-                        }
+            int[] dr = new int[] { -2, -2, -1, -1,  1,  1,  2,  2 };
+            int[] dc = new int[] { -1,  1, -2,  2, -2,  2, -1,  1 };
 
-                }
+            Location from = new Location(row, column);
+
+            for (int k = 0; k < 8; k++)
+            {
+                int nr = row + dr[k];
+                int nc = column + dc[k];
+                if (nr < 0 || nr > 7 || nc < 0 || nc > 7) continue;
+                if (board[nr][nc] != null && board[nr][nc].getIsWhite() == getIsWhite())
+                    continue;
+                Location to = new Location(nr, nc);
+                if (!isValidMove(from, to, board)) continue;
+                ChessPiece[][] duplicate = duplicateBoard(board);
+                duplicate[nr][nc] = duplicate[row][column];
+                duplicate[row][column] = null;
+
+                if (!kingInDanger(duplicate, this.getIsWhite()))
+                    return true;
             }
+
             return false;
         }
 
@@ -899,7 +972,7 @@
     class Pawn : ChessPiece       //רגלי
     {
         bool justMovedTwo;
-        public Pawn(char color) : base(color, 'P')
+        public Pawn(bool isWhite) : base(isWhite, 'P')
         {
             justMovedTwo = false;
         }
@@ -915,49 +988,52 @@
         {
             this.justMovedTwo = v;
         }
-        public override bool checkValidMove(int fromX, int fromY, int toX, int toY, Board board)
+        public override bool isValidMove(Location from, Location to, ChessPiece[][] board)
         {
-            if ((getColor() == 'W' & toX <= fromX) | (getColor() == 'B' & toX >= fromX))
+            if ((getIsWhite() == true & to.row <= from.row) | (getIsWhite() == false & to.row >= from.row))
                 return false;
-            if (Math.Abs(toX - fromX) == 1 & toY == fromY & board.GetPiece(toX, toY) == null)
+            if (Math.Abs(to.row - from.row) == 1 & to.column == from.column & board[to.row][to.column] == null)
             {
                 justMovedTwo = false;
                 return true;
             }
 
-            if ((Math.Abs(toX - fromX) == 2) & (toY == fromY) & (board.GetPiece(toX, toY) == null) & (getHasMoved() == false) & (board.GetPiece((fromX + toX) / 2, fromY) == null))
+            if ((Math.Abs(to.row - from.row) == 2) & (to.column == from.column) & (board[to.row][to.column] == null) & (getHasMoved() == false) & (board[(from.row + to.row) / 2][from.column] == null))
             {
                 justMovedTwo = true;
                 return true;
             }
-            if (Math.Abs(toX - fromX) == 1 & Math.Abs(toY - fromY) == 1)
+            if (Math.Abs(to.row - from.row) == 1 & Math.Abs(to.column - from.column) == 1)
             {
-                if ((board.GetPiece(toX, toY) != null && board.GetPiece(toX, toY).getColor() != getColor()))
+                if ((board[to.row][to.column] != null && board[to.row][to.column].getIsWhite() != getIsWhite()))
                 {
                     justMovedTwo = false;
                     return true;
                 }
-                if (getColor() == 'B')
+                if (board[to.row][to.column] == null & (board[from.row][to.column] != null && (board[from.row][to.column] is Pawn && ((Pawn)board[from.row][to.column]).getJustMovedTwo())))
                 {
-                    if (toY < 7 && (board.GetPiece(fromX, toY) != null && board.GetPiece(fromX, toY) is Pawn))
+                    return true;
+                }
+                if (getIsWhite() == false)
+                {
+                    if (to.column < 7 && (board[from.row][to.column] != null && board[from.row][to.column] is Pawn))
                     {
-                        if (board.GetPiece(fromX, toY).getColor() == 'W' & ((Pawn)(board.GetPiece(fromX, toY))).getJustMovedTwo())
+                        if (board[from.row][to.column].getIsWhite() == true & ((Pawn)(board[from.row][to.column])).getJustMovedTwo())
                         {
-                            board.SetChessPiece(null, fromX, toY);
-                            board.reserCounter();
+                     //       board.SetChessPiece(null, from.row, to.column);
+                     //       board.resetCounter();
                             return true;
                         }
                     }
                 }
-                if (getColor() == 'W')
+                if (getIsWhite() == true)
                 {
-                    if (toY < 7 && (board.GetPiece(fromX, toY) != null && board.GetPiece(fromX, toY) is Pawn))
+                    if (to.column < 7 && (board[from.row][to.column] != null && board[from.row][to.column] is Pawn))
                     {
-                        if (board.GetPiece(fromX, toY).getColor() == 'B' & ((Pawn)(board.GetPiece(fromX, toY))).getJustMovedTwo())
+                        if (board[from.row][to.column].getIsWhite() == false & ((Pawn)(board[from.row][to.column])).getJustMovedTwo())
                         {
-                            board.SetChessPiece(null, fromX, toY);
-                            //board.increaseCounter();
-                            board.reserCounter();
+                     //       board.SetChessPiece(null, from.row, to.column);
+                     //       board.resetCounter();
                             return true;
                         }
                     }
@@ -966,25 +1042,36 @@
 
             return false;
         }
-        public override bool areThereValidMoves(int row, int column, Board board)
+        public override bool areThereValidMoves(int row, int column, ChessPiece[][] board)
         {
+            Location from = new Location(row, column);
             for (int i = 0; i <= 7; i++)
             {
                 for (int j = 0; j <= 7; j++)
                 {
+                    Location locToCheck = new Location(i, j);
                     if (!(i == row & j == column))
-                        if (((board.GetPiece(i, j) == null) || (board.GetPiece(i, j).getColor() != getColor())) && checkValidMove(row, column, i, j, board))
+                        if (((board[i][j] == null) || (board[i][j].getIsWhite() != getIsWhite())) && isValidMove(from, locToCheck, board))
                         {
-                            Board duplicate = new Board(board);
-                            duplicate.SetChessPiece(duplicate.GetPiece(row, column), row + i, column + j);
-                            duplicate.SetChessPiece(null, row, column);
-                            if (!duplicate.kingInDanger(this.getColor()))
+                            ChessPiece[][] duplicate = duplicateBoard(board);
+                            duplicate[i][j] = duplicate[row][column];
+                            duplicate[row][column] = null;
+                            if (!kingInDanger(duplicate, this.getIsWhite()))
                                 return true;
                         }
-
                 }
             }
             return false;
+        }
+    }
+    class Location
+    {
+        public int row;
+        public int column;
+        public Location(int row, int column)
+        {
+            this.row = row;
+            this.column = column;
         }
     }
     class Input
@@ -1021,23 +1108,14 @@
      "f1c4", // White positions the bishop for a checkmate threat
      "g8f6", // Black develops the knight
      "h5f7"  // White delivers checkmate
-           };
-             this.input = new string[] {"b1c3", "b8c6", "c3b1", "c6b8", "b1c3", "b8c6", "c3b1", "c6b8", "b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8",
-            "b1c3", "b8c6", "c3b1", "c6b8","b1c3", "b8c6", "c3b1", "c6b8"};  */
-            this.input = new string[] { "c2c4", "h7h5", "h2h4", "a7a5", "d1a4", "a8a6", "a4a5", "a6h6", "a5c7", "f7f6", "c7d7", "e8f7",
-                "d7b7", "d8d3", "b7b8", "d3h7", "b8c8", "f7g6", "c8e6" };
+           };*/
 
+            this.input = new string[] { "c2c4", "h7h5", "h2h4", "a7a5", "d1a4", "a8a6", "a4a5", "a6h6", "a5c7", "f7f6", "c7d7", "e8f7",
+                "d7b7", "d8d3", "b7b8", "d3h7", "b8c8", "f7g6", "c8e6" }; 
+         /*   this.input = new string[] {"e2e3", "c7c5", "f1c4", "f7f5", "d1h5", "g7g6", "h5g5", "e7e6", "f2f4", "d8g5", "f4g5", "h7h6", "g1f3", "b7b5", "c4b5", "a7a6", "h2h4", "a6b5", "d2d4", "c5d4", "e3d4", "h6g5", "h4g5", "h8h1", "e1f2",
+"h1c1", "f3d2", "c1c2", "f2f3", "c2b2", "f3f4", "f8d6", "f4e3", "b8c6", "d2e4", "f5e4", "d4d5", "e6d5", "g2g4", "a8a4", "b1c3", "d5d4", "e3e4", "d4c3", "e4d5", "b2e2", "a1d1", "c3c2", "d5d6", "c6d4",
+"d1d4", "e2e1", "d4d5", "c2c1", "d5e5", "e8f7", "e5f5", "f7g7", "f5d5", "c1a1", "d6c7", "g8e7", "d5d6", "e1e6", "d6e6", "d7e6", "c7d8", "a1d1", "d8e8", "e7c6", "a2a3", "a4a3"};
+         */
         }
         public string getInput()
         {
